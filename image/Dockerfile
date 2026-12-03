@@ -16,7 +16,7 @@ ARG GO_VERSION=1.26.8
 ARG ALPINE_IMAGE=alpine:3.23
 ARG COPA_VERSION=v0.15.0
 
-FROM alpine:3.23 AS copa-fetcher
+FROM ${ALPINE_IMAGE} AS copa-fetcher
 ARG COPA_VERSION
 # TARGETARCH is auto-populated by BuildKit/buildx; defaulted here so a plain
 # `docker build` (no buildx) still works for local amd64 development.
