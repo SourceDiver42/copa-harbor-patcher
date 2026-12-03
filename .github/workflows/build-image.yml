@@ -12,6 +12,18 @@ on:
         description: "copa release tag to bundle (e.g. v0.15.0)"
         required: false
         type: string
+  # Called by release.yml (scheduled/manual auto-release) with the version to
+  # publish. Tags pushed with GITHUB_TOKEN don't trigger workflows, so the
+  # release workflow invokes this directly instead of relying on the tag push.
+  workflow_call:
+    inputs:
+      version:
+        description: "Release version to publish (no leading v), e.g. 0.9.1"
+        required: true
+        type: string
+      copa_version:
+        required: false
+        type: string
 
 permissions:
   # contents: write is needed to push the packaged chart + index.yaml to the
@@ -46,14 +58,25 @@ jobs:
             --set harborserver.credentials.username=robot\$test \
             --set harborserver.credentials.password=secret
 
-      - name: Compute lowercase image/chart refs
+      - name: Compute lowercase image/chart refs and release version
         # GHCR requires lowercase repository paths; github.repository_owner
         # isn't necessarily lowercase (it's the account name as typed).
+        # `version` is non-empty only for a release: either a workflow_call
+        # from release.yml or a manually pushed v* tag.
         id: vars
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           owner="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
           echo "image=ghcr.io/${owner}/copa-harbor-patcher" >> "$GITHUB_OUTPUT"
           echo "chart_repo=oci://ghcr.io/${owner}/charts" >> "$GITHUB_OUTPUT"
+          version=""
+          if [ -n "${INPUT_VERSION}" ]; then
+            version="${INPUT_VERSION#v}"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -73,7 +96,7 @@ jobs:
           images: ${{ steps.vars.outputs.image }}
           tags: |
             type=ref,event=branch
-            type=semver,pattern={{version}}
+            type=raw,value=${{ steps.vars.outputs.version }},enable=${{ steps.vars.outputs.version != '' }}
             type=sha
 
       - name: Build and push
@@ -89,17 +112,22 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             ${{ inputs.copa_version && format('COPA_VERSION={0}', inputs.copa_version) || '' }}
+          # Releases rebuild from scratch with fresh base images so the
+          # `apk add` layer actually picks up new Alpine security fixes —
+          # a cached layer would ship last week's packages again.
+          pull: ${{ steps.vars.outputs.version != '' }}
+          no-cache: ${{ steps.vars.outputs.version != '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # Chart publishing only happens on an actual version tag (a deliberate
-      # release), not on every push to master — an OCI tag is meant to be a
+      # Chart publishing only happens for a release (a v* tag or a call from
+      # release.yml), not on every push to master — an OCI tag is meant to be a
       # specific version, not a constantly-overwritten moving target.
       - name: Package and push chart
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.vars.outputs.version != ''
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
+          version="${{ steps.vars.outputs.version }}"
           helm package ./chart --version "$version" --app-version "$version" -d ./dist
           echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io \
             --username "${{ github.actor }}" --password-stdin
@@ -110,12 +138,12 @@ jobs:
       # without needing an OCI-capable Helm or a registry login. Reuses the
       # ./dist tarball packaged by the step above.
       - name: Publish chart to GitHub Pages (HTTP Helm repo)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.vars.outputs.version != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
+          version="${{ steps.vars.outputs.version }}"
           owner="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
           repo_name="${GITHUB_REPOSITORY#*/}"
           pages_url="https://${owner}.github.io/${repo_name}"

@@ -43,8 +43,12 @@ helm install copa-harbor ./chart \
   --set-file cronjob.bulkConfig=./bulk.yaml
 ```
 
-Or install a published chart without a checkout. CI publishes each `v*` tag
-two ways:
+Or install a published chart without a checkout. A new patch release is cut
+automatically every Monday (`.github/workflows/release.yml`: fresh,
+cache-free image rebuild + chart, then tag and GitHub release); run that
+workflow manually to cut a minor/major release, or push a `v*` tag yourself.
+Dependency bumps (copa, Go, Alpine, Go modules, actions) arrive as Renovate
+PRs (`.github/renovate.json5`). Each release is published two ways:
 
 **HTTP Helm repo** (classic `helm repo add`, GitHub Pages — no OCI-capable
 Helm or registry login needed):

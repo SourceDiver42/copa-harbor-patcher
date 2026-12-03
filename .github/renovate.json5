@@ -1,0 +1,72 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended"],
+  labels: ["dependencies"],
+  // Go module updates also refresh go.sum and drop unused entries.
+  postUpdateOptions: ["gomodTidy"],
+  // Wait for CI (build-image.yml runs on PRs) before merging non-major bumps;
+  // Renovate checks status itself rather than relying on branch protection.
+  platformAutomerge: false,
+  packageRules: [
+    {
+      matchUpdateTypes: ["minor", "patch", "digest", "pinDigest"],
+      automerge: true,
+    },
+    {
+      // The bundled copa binary (Dockerfile COPA_VERSION) and the copacetic
+      // Go module used by our tools must move in lockstep.
+      groupName: "copacetic",
+      matchPackageNames: [
+        "project-copacetic/copacetic",
+        "github.com/project-copacetic/copacetic",
+      ],
+      automerge: false,
+    },
+    {
+      // Keep the Dockerfile's GO_VERSION and go.mod's go directive together.
+      groupName: "go toolchain",
+      matchDatasources: ["golang-version"],
+    },
+    {
+      groupName: "alpine",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["alpine"],
+    },
+    {
+      groupName: "github actions",
+      matchManagers: ["github-actions"],
+    },
+  ],
+  customManagers: [
+    {
+      customType: "regex",
+      description: "copa release bundled into the image",
+      managerFilePatterns: ["/(^|/)Dockerfile$/"],
+      matchStrings: ["ARG COPA_VERSION=(?<currentValue>v\\S+)"],
+      depNameTemplate: "project-copacetic/copacetic",
+      datasourceTemplate: "github-releases",
+    },
+    {
+      customType: "regex",
+      description: "Go toolchain used to build the image tools",
+      managerFilePatterns: ["/(^|/)Dockerfile$/"],
+      matchStrings: ["ARG GO_VERSION=(?<currentValue>\\S+)"],
+      depNameTemplate: "go",
+      datasourceTemplate: "golang-version",
+    },
+    {
+      customType: "regex",
+      description: "Base image passed via ARG ALPINE_IMAGE",
+      managerFilePatterns: ["/(^|/)Dockerfile$/"],
+      matchStrings: ["ARG ALPINE_IMAGE=(?<depName>[^:\\s]+):(?<currentValue>\\S+)"],
+      datasourceTemplate: "docker",
+    },
+    {
+      customType: "regex",
+      description: "Container images pinned in kind test scripts",
+      managerFilePatterns: ["/^test/kind/.+\\.sh$/"],
+      matchStrings: ["--image=(?<depName>[^:\\s]+):(?<currentValue>[^\\s\"']+)"],
+      datasourceTemplate: "docker",
+    },
+  ],
+}
