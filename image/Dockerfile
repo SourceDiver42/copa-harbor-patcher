@@ -13,7 +13,7 @@
 # variant if you need cross-platform images.
 
 ARG GO_VERSION=1.27.4
-ARG ALPINE_IMAGE=alpine:3.23
+ARG ALPINE_IMAGE=alpine:3.25
 ARG COPA_VERSION=v0.15.0
 
 FROM ${ALPINE_IMAGE} AS copa-fetcher
