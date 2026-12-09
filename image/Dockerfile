@@ -12,7 +12,7 @@
 # the classic `docker build` builder; see README for a BuildKit/buildx
 # variant if you need cross-platform images.
 
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 ARG ALPINE_IMAGE=alpine:3.25
 ARG COPA_VERSION=v0.15.0
 
