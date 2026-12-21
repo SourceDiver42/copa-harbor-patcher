@@ -2,6 +2,17 @@ apiVersion: v1
 entries:
   copa-harbor-patcher:
   - apiVersion: v2
+    appVersion: 0.9.4
+    created: "2026-12-21T11:55:34.763210402Z"
+    description: Automated copa vulnerability patching for images in a Harbor registry
+      (CronJob sweep and/or Harbor-webhook-triggered patching)
+    digest: f5fb839bdcb4c4ed43bd8e92f8446b4e5196770007a49167156601fa7bee8aa0
+    name: copa-harbor-patcher
+    type: application
+    urls:
+    - https://sourcediver42.github.io/copa-harbor-patcher/copa-harbor-patcher-0.9.4.tgz
+    version: 0.9.4
+  - apiVersion: v2
     appVersion: 0.9.3
     created: "2026-12-14T20:59:28.217218217Z"
     description: Automated copa vulnerability patching for images in a Harbor registry
@@ -166,4 +177,4 @@ entries:
     urls:
     - https://sourcediver42.github.io/copa-harbor-patcher/copa-harbor-patcher-0.2.0.tgz
     version: 0.2.0
-generated: "2026-12-14T20:59:28.216222151Z"
+generated: "2026-12-21T11:55:34.762307008Z"
